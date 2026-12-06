@@ -1,27 +1,49 @@
-#!/bin/bash
-# Script to install Docker on an EC2 instance and configure permissions
 
-# Update the package list
+#!/bin/bash
+
+# Install Docker on Ubuntu EC2
+
+# Update package list
 sudo apt-get update -y
 
-# Install Docker
-sudo apt-get install docker.io -y
+# Install required dependencies
+sudo apt-get install ca-certificates curl -y
 
-# Add the 'ubuntu' and 'jenkins' users to the 'docker' group to allow running Docker without sudo
-sudo usermod -aG docker ubuntu 
-sudo usermod -aG docker jenkins 
+# Add Docker's official GPG key
+sudo install -m 0755 -d /etc/apt/keyrings
 
-# Apply the new group settings immediately
-newgrp docker
+sudo curl -fsSL https://download.docker.com/linux/ubuntu/gpg \
+  -o /etc/apt/keyrings/docker.asc
 
-# Set correct permissions for the Docker socket to allow 'docker' group members to access it
-sudo chmod 660 /var/run/docker.sock
-sudo chown root:docker /var/run/docker.sock
+sudo chmod a+r /etc/apt/keyrings/docker.asc
 
-# Restart Docker service to apply changes
-sudo systemctl restart docker
+# Add Docker repository
+sudo tee /etc/apt/sources.list.d/docker.sources > /dev/null <<EOF
+Types: deb
+URIs: https://download.docker.com/linux/ubuntu
+Suites: $(. /etc/os-release && echo "${UBUNTU_CODENAME:-$VERSION_CODENAME}")
+Components: stable
+Architectures: $(dpkg --print-architecture)
+Signed-By: /etc/apt/keyrings/docker.asc
+EOF
 
-# Verify installation
-docker -version
-# Run SonarQube container in detached mode with port mapping
-#docker run -d --name sonar -p 9000:9000 sonarqube:lts-community
+# Update package list
+sudo apt-get update -y
+
+# Install Docker Engine and plugins
+sudo apt-get install docker-ce docker-ce-cli containerd.io docker-buildx-plugin docker-compose-plugin -y
+
+# Enable and start Docker
+sudo systemctl enable docker
+sudo systemctl start docker
+
+# Add users to Docker group
+sudo usermod -aG docker ubuntu
+sudo usermod -aG docker jenkins
+
+# Verify Docker installation
+docker --version
+sudo docker run hello-world
+
+# SonarQube container (optional)
+# sudo docker run -d --name sonar -p 9000:9000 sonarqube:lts-community
